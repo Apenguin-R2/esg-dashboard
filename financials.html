@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <title>財報深度分析｜環保雙雄 AI 金融儀表板</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <script src="dashboard_data.js"></script>
+  <style>
+    body { background-color: #090d16; color: #e2e8f0; font-family: "Noto Sans TC", system-ui, sans-serif; }
+    .glass-card { background: linear-gradient(145deg, #111827, #0f172a); border: 1px solid #1e293b; border-radius: 1rem; padding: 1.5rem; }
+    .badge-real { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-calc { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-sim  { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    select { background-color: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 0.5rem; padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+    select:focus { outline: none; border-color: #6366f1; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <nav class="sticky top-0 z-50 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-sky-500 flex items-center justify-center font-extrabold text-white text-xs">
+          ESG
+        </div>
+        <div>
+          <div class="text-sm font-extrabold text-white tracking-wide">環保雙雄 AI 金融儀表板</div>
+          <div class="text-[11px] text-slate-400">可寧衛* (8422) vs. 日友 (8341)</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <a href="index.html" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">① 總覽與報告導航</a>
+        <a href="market.html" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">② 實時股價與技術面</a>
+        <a href="financials.html" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-sm">③ 財報深度分析</a>
+      </div>
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-xs text-slate-400">BTC/USDT:</span>
+        <span id="nav-btc" class="font-mono text-xs font-bold text-emerald-400">Loading...</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex-grow">
+    <!-- 財報時間頻率與起訖範圍選擇器 -->
+    <div class="glass-card mb-6 p-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b border-slate-800">
+        <div>
+          <h1 class="text-xl font-extrabold text-white">互動式財務報表結構與營運效率分析</h1>
+          <p class="text-xs text-slate-400 mt-0.5">公式完全對照邱麗卿副教授《財務分析指標總表》（採期初期末平均餘額計算週轉與報酬率）</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400">財報時間軸：</span>
+          <div class="flex bg-slate-900 p-1 rounded-lg border border-slate-700">
+            <button data-freq="annual" class="freq-btn px-3 py-1 rounded text-xs font-bold bg-indigo-600 text-white">年度財報 (Annual)</button>
+            <button data-freq="quarterly" class="freq-btn px-3 py-1 rounded text-xs font-medium text-slate-300 hover:text-white">單季財報 (Quarterly)</button>
+            <button data-freq="combined" class="freq-btn px-3 py-1 rounded text-xs font-medium text-slate-300 hover:text-white">年度＋最新季 (Combined)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 起訖時間範圍下拉選單 ＋ 快捷範圍按鈕 -->
+      <div class="pt-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/70 pb-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-300">起訖期別範圍：</span>
+          <select id="sel-period-start"></select>
+          <span class="text-slate-500 text-xs">至</span>
+          <select id="sel-period-end"></select>
+          <button id="btn-apply-period-range" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1 rounded transition">套用區間</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400 mr-1">快捷範圍：</span>
+          <button data-last="3" class="fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-300">近 3 期</button>
+          <button data-last="4" class="fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-300">近 4 期</button>
+          <button data-last="5" class="fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-300">近 5 期</button>
+          <button data-last="0" class="fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-800 border border-indigo-500 text-white font-bold">全部期別</button>
+        </div>
+      </div>
+
+      <!-- 細部期別勾選器 -->
+      <div class="pt-3 flex flex-wrap items-center gap-2">
+        <span class="text-xs text-slate-400">微調期別：</span>
+        <div id="period-checkboxes" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+    </div>
+
+    <!-- 自訂財報指標雙雄對比工作台（純折線圖＋節點數據＋圖表下方定義與判讀小字） -->
+    <div class="glass-card mb-6 border-t-4 border-t-indigo-500">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2">
+          <h2 id="custom-line-title" class="font-bold text-white text-base">流動比率 (%) 走勢比較</h2>
+          <span class="badge-calc px-2 py-0.5 rounded text-[11px]">雙雄折線對比</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">選擇財報指標：</span>
+          <select id="sel-fin-metric"></select>
+        </div>
+      </div>
+
+      <!-- 白底純折線圖（無基準線、無上方雜亂敘述，節點直接顯示數字） -->
+      <div class="bg-white rounded-xl p-4 h-96">
+        <canvas id="finChartCustomLine"></canvas>
+      </div>
+
+      <!-- 圖表下方小字：計算公式、指標定義與判斷準則解讀 -->
+      <div class="mt-3 pt-3 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed space-y-1">
+        <div>
+          <span class="text-slate-300 font-semibold">【計算公式】</span>
+          <span id="metric-formula" class="font-mono text-indigo-300">--</span>
+        </div>
+        <div>
+          <span class="text-slate-300 font-semibold">【指標定義】</span>
+          <span id="metric-def">--</span>
+        </div>
+        <div>
+          <span class="text-slate-300 font-semibold">【判斷準則與解讀重點】</span>
+          <span id="metric-guide" class="text-slate-300">--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 三大經典財報構面固定對照圖 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div class="glass-card">
+        <h3 class="font-bold text-white text-sm mb-3">1. 獲利能力：毛利率 (%) 與 ROE (%)</h3>
+        <div class="h-64"><canvas id="finChartProfit"></canvas></div>
+        <p class="mt-2.5 text-[11px] text-slate-400 leading-normal">
+          毛利率反映本業定價與成本控管力；ROE（稅後淨利÷平均股東權益）衡量股東資金整體報酬率，長期高於資金成本代表創造股東價值。
+        </p>
+      </div>
+      <div class="glass-card">
+        <h3 class="font-bold text-white text-sm mb-3">2. 杜邦分析：總資產週轉率 (次) 與權益乘數 (倍)</h3>
+        <div class="h-64"><canvas id="finChartDupont"></canvas></div>
+        <p class="mt-2.5 text-[11px] text-slate-400 leading-normal">
+          ROE = 純益率 × 總資產週轉率 × 權益乘數。資產週轉率高代表設備與資產運用效率佳；權益乘數反映財務槓桿高低與負債融資比重。
+        </p>
+      </div>
+      <div class="glass-card">
+        <h3 class="font-bold text-white text-sm mb-3">3. 營運週轉：現金轉換週期 CCC (天)</h3>
+        <div class="h-64"><canvas id="finChartCCC"></canvas></div>
+        <p class="mt-2.5 text-[11px] text-slate-400 leading-normal">
+          CCC = 存貨週轉天數(DIO) + 應收收現天數(DSO) − 應付付款天數(DPO)。數值越短或為負值代表善用供應商信用支應營運、現金流健康。
+        </p>
+      </div>
+    </div>
+
+    <!-- 完整財報數據明細表 -->
+    <div class="glass-card overflow-x-auto mb-6">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <div>
+          <h2 class="font-bold text-white text-base">完整財務比率與現金流明細對照表</h2>
+          <p class="text-xs text-slate-400">依《財務分析指標總表》五大構面計算之完整數據（單位：百萬元 / % / 天 / 倍）</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">篩選構面：</span>
+          <select id="sel-table-cat">
+            <option value="ALL" selected>顯示全部指標</option>
+            <option value="SHORT_SOLV">一、短期償債與營運資金流動性</option>
+            <option value="OP_LIQ">二、營業活動週轉與現金轉換週期 (CCC)</option>
+            <option value="LONG_SOLV">三、長期償債與資本結構</option>
+            <option value="PROFIT">四、獲利能力與杜邦分析</option>
+            <option value="EFF_SCALE">五、經營效率與規模現金流</option>
+          </select>
+        </div>
+      </div>
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr id="fin-table-head" class="border-b border-slate-700 text-slate-300 bg-slate-900/60">
+            <th class="py-2.5 px-3">構面</th>
+            <th class="py-2.5 px-3">財務指標項目</th>
+            <th class="py-2.5 px-3">公司別</th>
+          </tr>
+        </thead>
+        <tbody id="fin-table-body" class="divide-y divide-slate-800 font-mono"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 mt-10 mb-8">
+    <div class="glass-card text-xs text-slate-400">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+        <span class="font-bold text-slate-200">學術誠信與資料來源揭露（Data Provenance & Transparency）</span>
+        <span id="footer-meta" class="font-mono text-slate-300"></span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div><span class="text-emerald-400 font-bold">[REAL 真實資料]</span> 雙雄股價抓自 Yahoo Finance API，三大財報原始科目抓自 FinMind API（公開資訊觀測站 MOPS 合併財報）。</div>
+        <div><span class="text-sky-400 font-bold">[CALC 計算結果]</span> 所有財務比率嚴格依邱麗卿副教授《財務分析指標總表》公式計算，採用期初期末平均餘額與母公司業主權益口徑。</div>
+        <div><span class="text-amber-400 font-bold">[SIMULATED 模擬裝飾]</span> 頂部連線呼吸燈僅為介面視覺輔助，所有數據與圖表節點數值均為真實計算結果。</div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    if (!window.DASH) {
+      alert("尚未偵測到 dashboard_data.js！請先執行 generate_dashboard.py 產生最新資料檔。");
+    }
+    const D = window.DASH;
+    if (D) {
+      document.getElementById("footer-meta").textContent =
+        `學號: ${D.meta.student} | 標的: ${D.meta.main_ticker} vs. ${D.meta.peer_ticker} | 區間: ${D.meta.start} ~ ${D.meta.end}`;
+    }
+    fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT")
+      .then(r => r.json())
+      .then(d => {
+        const p = parseFloat(d.lastPrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const chg = parseFloat(d.priceChangePercent).toFixed(2);
+        document.getElementById("nav-btc").textContent = `$${p} (${chg >= 0 ? "+" : ""}${chg}%)`;
+      })
+      .catch(() => { document.getElementById("nav-btc").textContent = "Offline"; });
+  </script>
+
+  <script>
+    if (D) {
+      Chart.register(ChartDataLabels);
+
+      let currentFreq = "annual";
+      let selectedPeriodIndices = [];
+
+      // 嚴格對應《115-1財務分析指標總表-邱麗卿.pdf》之公式、定義與判斷準則
+      const ALL_METRICS = [
+        // (一) 短期償債能力 - 營運資金流動性
+        {
+          cat: "SHORT_SOLV", label: "流動比率 (Current Ratio)", key: "current_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "流動資產 ÷ 流動負債",
+          def: "衡量企業短期債務償還能力。",
+          guide: ">200% 為佳；過高可能表示資金閒置或營運效率不佳，過低代表短期償債壓力升高。"
+        },
+        {
+          cat: "SHORT_SOLV", label: "速動比率 (Quick Ratio)", key: "quick_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "(現金及約當現金 + 分類為流動之金融資產 + 應收票據及帳款) ÷ 流動負債",
+          def: "衡量企業以立即變現資產償還短期債務的能力。",
+          guide: ">100% 為佳；過低代表償債壓力高、短期流動性風險升高。"
+        },
+        {
+          cat: "SHORT_SOLV", label: "現金比率 (Cash Ratio)", key: "cash_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "(現金及約當現金 + 短期投資) ÷ 流動負債",
+          def: "衡量企業以最具流動性資產償還短期債務的能力。",
+          guide: "越高越佳；但過高可能代表現金閒置、資金報酬率降低。"
+        },
+        {
+          cat: "SHORT_SOLV", label: "短期涵蓋比率 (Short-term Coverage Ratio)", key: "st_coverage", suffix: " 天", yTitle: "天數 (天)",
+          formula: "速動資產 ÷ 平均每日營業支出；平均每日營業支出 = (營業成本 + 管銷費用 + 利息費用 + 所得稅費用 - 折舊費用) ÷ 365",
+          def: "衡量企業短期營運支出可由速動資產支應的天數。",
+          guide: "越高代表短期支付能力強；一般超過 90 天為安全水準。"
+        },
+        {
+          cat: "SHORT_SOLV", label: "現金流量比率 (Cash Flow Ratio)", key: "cf_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "營業活動之淨現金流量 (CFO) ÷ 流動負債",
+          def: "衡量企業以營運產生現金償還短期債務的能力。",
+          guide: "越高越佳，表示現金流足以應付短期負債；若 <100%（<1 倍），代表短期現金償債能力不足。"
+        },
+
+        // (一)-2 營業活動流動性 (DSO / DIO / DPO / OC / CCC)
+        {
+          cat: "OP_LIQ", label: "應收帳款收現天數 (DSO)", key: "dso", suffix: " 天", yTitle: "天數 (天)",
+          formula: "365 ÷ 應收帳款週轉率（應收帳款週轉率 = 營業收入淨額 ÷ 平均應收帳款）",
+          def: "衡量應收帳款平均收回現金的天數。",
+          guide: "越短越佳，表示收款效率高；過長代表資金被客戶佔用，流動性下降。"
+        },
+        {
+          cat: "OP_LIQ", label: "存貨週轉天數 (DIO)", key: "dio", suffix: " 天", yTitle: "天數 (天)",
+          formula: "365 ÷ 存貨週轉率（存貨週轉率 = 營業收入淨額 ÷ 平均存貨）",
+          def: "衡量存貨平均持有天數。",
+          guide: "越短代表存貨週轉快、資金占用少；過長可能出現庫存積壓或滯銷風險（環保處理業通常極低）。"
+        },
+        {
+          cat: "OP_LIQ", label: "應付帳款付款天數 (DPO)", key: "dpo", suffix: " 天", yTitle: "天數 (天)",
+          formula: "365 ÷ 應付帳款週轉率（應付帳款週轉率 = 營業成本 ÷ 平均應付帳款）",
+          def: "衡量企業支付貨款的平均天數。",
+          guide: "越長表示企業善用供應商信用、資金利用率高；但過長恐損及供應商關係與信用。"
+        },
+        {
+          cat: "OP_LIQ", label: "營業週期 (Operating Cycle, OC)", key: "oc_days", suffix: " 天", yTitle: "天數 (天)",
+          formula: "存貨週轉天數 (DIO) + 應收帳款收現天數 (DSO)",
+          def: "衡量企業從進貨、生產、銷售到收現所需的平均天數。",
+          guide: "週期越短表示資金回收效率高；週期過長代表資金被佔用時間過久、週轉壓力大。"
+        },
+        {
+          cat: "OP_LIQ", label: "現金轉換週期 (Cash Conversion Cycle, CCC)", key: "ccc_days", suffix: " 天", yTitle: "天數 (天)",
+          formula: "存貨週轉天數 (DIO) + 應收帳款收現天數 (DSO) - 應付帳款付款天數 (DPO)",
+          def: "衡量企業從支付現金到收回現金的整體週期長短。",
+          guide: "越短越佳，表示現金流效率高；若為負值代表企業善用供應商信用融資支應營運，現金流極健康。"
+        },
+
+        // (二) 長期償債能力分析
+        {
+          cat: "LONG_SOLV", label: "負債比率 (Debt Ratio)", key: "debt_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "負債總額 ÷ 資產總額",
+          def: "衡量企業資產中由負債資金所占比重。",
+          guide: "比率越高表示財務槓桿越大、長期償債風險越高；適度負債可提升股東報酬率。"
+        },
+        {
+          cat: "LONG_SOLV", label: "負債對股東權益比率 (Debt to Equity)", key: "debt_to_eq", suffix: "%", yTitle: "比率 (%)",
+          formula: "負債總額 ÷ 股東權益總額 = 負債比率 ÷ (1 - 負債比率)",
+          def: "衡量企業使用他人資金相對自有資金的比例。",
+          guide: "比率過高代表槓桿壓力大、財務風險升高；比率越低財務結構越穩健。"
+        },
+        {
+          cat: "LONG_SOLV", label: "權益比率 (Equity Ratio)", key: "equity_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "股東權益總額 ÷ 資產總額",
+          def: "衡量企業資產中由股東自有資金提供的比例。",
+          guide: "比率越高表示財務結構穩健、長期償債能力強。"
+        },
+        {
+          cat: "LONG_SOLV", label: "長期資金對固定資產比率", key: "lt_cap_to_fa", suffix: "%", yTitle: "比率 (%)",
+          formula: "(長期負債總額 + 股東權益總額) ÷ 固定資產淨額",
+          def: "衡量長期資金來源是否足以支應固定資產。",
+          guide: ">100% 為佳，代表長期資金來源穩定，固定資產不依賴短期融資（無「以短支長」風險）。"
+        },
+        {
+          cat: "LONG_SOLV", label: "利息保障倍數 (Times Interest Earned, TIE)", key: "tie_ratio", suffix: " 倍", yTitle: "倍數 (倍)",
+          formula: "稅前息前盈餘 (EBIT) ÷ 利息費用 = (稅前淨利 + 利息費用) ÷ 利息費用",
+          def: "衡量企業以稅前盈餘支付利息的能力。",
+          guide: ">3 倍為佳，顯示企業獲利足以支付利息、財務風險低。"
+        },
+        {
+          cat: "LONG_SOLV", label: "營業活動現金流量占總負債比率", key: "ocf_to_debt", suffix: "%", yTitle: "比率 (%)",
+          formula: "營業活動淨現金流量 ÷ 總負債",
+          def: "衡量企業以營業現金流償還全部負債的能力。",
+          guide: "比率越高表示現金流穩定且整體債務風險低。"
+        },
+
+        // (三) 獲利能力與杜邦分析
+        {
+          cat: "PROFIT", label: "營業毛利率 (Gross Profit Margin)", key: "gross_margin", suffix: "%", yTitle: "比率 (%)",
+          formula: "(營業收入 - 營業成本) ÷ 營業收入",
+          def: "衡量銷售活動的基本獲利能力。",
+          guide: "越高越佳，表示企業具定價能力與成本管控優勢，是獲利結構的第一層防線。"
+        },
+        {
+          cat: "PROFIT", label: "營業淨利率 (Operating Profit Margin)", key: "op_margin", suffix: "%", yTitle: "比率 (%)",
+          formula: "(營業收入淨額 - 營業成本 - 營業費用) ÷ 營業收入淨額",
+          def: "衡量企業營運活動的整體效率與本業獲利能力。",
+          guide: "越高表示營運成本結構健康、費用控制良好，是評估營業本業的核心指標。"
+        },
+        {
+          cat: "PROFIT", label: "營業比率 (Operating Ratio)", key: "op_ratio", suffix: "%", yTitle: "比率 (%)",
+          formula: "(營業成本 + 營業費用) ÷ 營業收入",
+          def: "衡量營業支出佔收入比重。",
+          guide: "越低越佳，顯示經營效率與營業費用控管良好。"
+        },
+        {
+          cat: "PROFIT", label: "稅前淨利率 (Pre-tax Profit Margin)", key: "pretax_margin", suffix: "%", yTitle: "比率 (%)",
+          formula: "稅前淨利 ÷ 營業收入淨額",
+          def: "衡量企業稅前的整體獲利結構。",
+          guide: "越高越佳，代表營業與業外損益結構平衡、稅前獲利充足。"
+        },
+        {
+          cat: "PROFIT", label: "稅後淨利率 / 純益率 (Net Profit Margin)", key: "net_margin", suffix: "%", yTitle: "比率 (%)",
+          formula: "稅後淨利 ÷ 營業收入淨額",
+          def: "衡量企業最終可歸屬於股東的淨利水準。",
+          guide: "越高越佳；判讀時應留意一次性業外收益或稅務優惠對淨利的影響以確認獲利品質。"
+        },
+        {
+          cat: "PROFIT", label: "總資產報酬率 (ROA)", key: "roa", suffix: "%", yTitle: "比率 (%)",
+          formula: "[稅後淨利 + 利息費用 × (1 - 稅率)] ÷ 平均總資產",
+          def: "衡量企業運用全部資產創造獲利的能力。",
+          guide: "越高越佳，表示資產運用效率高；若低於同業平均，顯示資產整體報酬不足。"
+        },
+        {
+          cat: "PROFIT", label: "股東權益報酬率 (ROE)", key: "roe", suffix: "%", yTitle: "比率 (%)",
+          formula: "稅後淨利 ÷ 平均股東權益（杜邦三因子 = 純益率 × 總資產週轉率 × 權益乘數）",
+          def: "衡量股東投資資本的報酬率。",
+          guide: "越高越佳；若 ROE 低於資金成本，顯示股東價值受侵蝕。需搭配杜邦三因子檢視獲利來源。"
+        },
+        {
+          cat: "PROFIT", label: "權益乘數 / 財務槓桿比率 (Equity Multiplier)", key: "eq_multiplier", suffix: " 倍", yTitle: "倍數 (倍)",
+          formula: "平均資產總額 ÷ 平均股東權益總額 = 1 + 負債對股東權益比率",
+          def: "衡量企業使用負債融資的槓桿程度。",
+          guide: "值越高代表槓桿效應強，可放大 ROE，但財務風險亦隨之上升。"
+        },
+        {
+          cat: "PROFIT", label: "財務槓桿指數 (Financial Leverage Index)", key: "fin_lev_idx", suffix: " 倍", yTitle: "倍數 (倍)",
+          formula: "股東權益報酬率 (ROE) ÷ 總資產報酬率 (ROA)",
+          def: "衡量財務槓桿對股東報酬的實際放大效果。",
+          guide: ">1 表示舉債槓桿有助提高股東報酬（正面槓桿）；<1 則顯示槓桿運用不當（負面槓桿）。"
+        },
+
+        // (四) 經營效率與規模現金流
+        {
+          cat: "EFF_SCALE", label: "總資產週轉率 (Total Asset Turnover)", key: "asset_turn", suffix: " 次", yTitle: "週轉率 (次)",
+          formula: "營業收入淨額 ÷ 平均資產總額",
+          def: "衡量企業運用全部資產創造銷售收入的能力。",
+          guide: "越高越佳，表示資產利用效率高、資源配置得宜；偏低代表資產閒置或資本密集度高。"
+        },
+        {
+          cat: "EFF_SCALE", label: "應收帳款週轉率 (AR Turnover)", key: "ar_turnover", suffix: " 次", yTitle: "週轉率 (次)",
+          formula: "營業收入淨額 ÷ 平均應收帳款",
+          def: "衡量企業收款速度與信用政策效率。",
+          guide: "越高越佳，代表收現速度快、應收款管理良好；過低顯示收款緩慢、壞帳風險升高。"
+        },
+        {
+          cat: "EFF_SCALE", label: "固定資產週轉率 (Fixed Asset Turnover)", key: "fa_turnover", suffix: " 次", yTitle: "週轉率 (次)",
+          formula: "營業收入淨額 ÷ 平均固定資產",
+          def: "衡量固定資產（廠房、焚化爐與掩埋設備）創造營收的能力。",
+          guide: "越高代表資本設備使用效率佳；若過低表示資本密集且產能利用率不足。"
+        },
+        {
+          cat: "EFF_SCALE", label: "營業收入淨額 (百萬元)", key: "revenue_m", suffix: "", yTitle: "金額 (百萬元)",
+          formula: "損益表營業收入合計",
+          def: "衡量企業本業銷售商品或提供環保處理勞務之營收規模。",
+          guide: "持續穩定成長代表市佔率提升與處理量能擴張。"
+        },
+        {
+          cat: "EFF_SCALE", label: "稅後淨利 (百萬元)", key: "net_income_m", suffix: "", yTitle: "金額 (百萬元)",
+          formula: "歸屬於母公司業主之稅後淨利",
+          def: "扣除所有成本、費用與所得稅後歸屬母公司股東之最終盈餘。",
+          guide: "需與營業現金流量對照，確認盈餘含金量。"
+        },
+        {
+          cat: "EFF_SCALE", label: "營業活動淨現金流量 CFO (百萬元)", key: "ocf_m", suffix: "", yTitle: "金額 (百萬元)",
+          formula: "現金流量表之營業活動淨現金流入",
+          def: "衡量企業本業營運實際帶進的現金流量。",
+          guide: "長期大於稅後淨利代表獲利品質優良、應收帳款回收順暢。"
+        },
+        {
+          cat: "EFF_SCALE", label: "自由現金流量 FCF (百萬元)", key: "fcf_m", suffix: "", yTitle: "金額 (百萬元)",
+          formula: "營業活動淨現金流量 (CFO) - 必要資本支出 (CapEx)",
+          def: "衡量企業在維持現有營運與資本支出後可自由運用的現金。",
+          guide: "正值代表現金充裕，可用於還債、配發股利或新專案再投資；負值表示資本支出擴張期資金較緊。"
+        }
+      ];
+
+      const CAT_NAMES = {
+        SHORT_SOLV: "短期償債能力",
+        OP_LIQ: "營業流動性(CCC)",
+        LONG_SOLV: "長期償債能力",
+        PROFIT: "獲利與杜邦分析",
+        EFF_SCALE: "經營效率與規模"
+      };
+
+      const selMetric = document.getElementById("sel-fin-metric");
+      ALL_METRICS.forEach(m => {
+        selMetric.add(new Option(`[${CAT_NAMES[m.cat]}] ${m.label}`, m.key));
+      });
+      // 預設顯示現金轉換週期 (CCC) 方便直接檢視修正後的對齊結果
+      selMetric.value = "ccc_days";
+
+      // 純折線圖（白底高對比配色 + 圓形/方形空心節點 + 節點直接顯示數據標籤，無基準線）
+      const cCustomLine = new Chart(document.getElementById("finChartCustomLine"), {
+        type: "line",
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 28, right: 24, left: 12, bottom: 8 } },
+          plugins: {
+            datalabels: {
+              display: true,
+              font: { weight: "bold", size: 11.5, family: "Consolas, Noto Sans TC, sans-serif" },
+              formatter: (val, ctx) => {
+                if (val === null || val === undefined) return "";
+                const suffix = ctx.dataset.unitSuffix || "";
+                return Number.isInteger(val) ? val.toLocaleString() + suffix : val.toFixed(2) + suffix;
+              },
+              color: (ctx) => ctx.dataset.borderColor,
+              align: (ctx) => {
+                const idx = ctx.dataIndex;
+                const d0 = ctx.chart.data.datasets[0]?.data[idx];
+                const d1 = ctx.chart.data.datasets[1]?.data[idx];
+                if (d0 == null || d1 == null) return "top";
+                if (ctx.datasetIndex === 0) return d0 >= d1 ? "top" : "bottom";
+                return d1 > d0 ? "top" : "bottom";
+              },
+              offset: 6
+            },
+            legend: {
+              position: "top",
+              align: "end",
+              labels: {
+                color: "#1e293b",
+                usePointStyle: true,
+                boxWidth: 10,
+                font: { size: 12, weight: "bold" }
+              }
+            },
+            tooltip: {
+              mode: "index",
+              intersect: false
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "#e2e8f0" },
+              ticks: { color: "#334155", font: { weight: "bold", size: 12 } }
+            },
+            y: {
+              grace: "18%",
+              grid: { color: "#e2e8f0" },
+              ticks: { color: "#334155", font: { size: 11 } },
+              title: { display: true, text: "天數 (天)", color: "#334155", font: { weight: "bold" } }
+            }
+          }
+        }
+      });
+
+      const baseDarkOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          datalabels: { display: false },
+          legend: { labels: { color: "#94a3b8" } }
+        },
+        scales: {
+          x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+          y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+        }
+      };
+
+      const cProfit = new Chart(document.getElementById("finChartProfit"), {
+        type: "line", data: { labels: [], datasets: [] }, options: baseDarkOpts
+      });
+
+      const cDupont = new Chart(document.getElementById("finChartDupont"), {
+        type: "line", data: { labels: [], datasets: [] },
+        options: {
+          ...baseDarkOpts,
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y:  { type: "linear", position: "left", ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" }, title: { display: true, text: "週轉率(次)", color: "#94a3b8" } },
+            y1: { type: "linear", position: "right", ticks: { color: "#94a3b8" }, grid: { drawOnChartArea: false }, title: { display: true, text: "權益乘數(倍)", color: "#94a3b8" } }
+          }
+        }
+      });
+
+      const cCCC = new Chart(document.getElementById("finChartCCC"), {
+        type: "line", data: { labels: [], datasets: [] }, options: baseDarkOpts
+      });
+
+      function setupPeriodControls() {
+        const block = D.financials[currentFreq];
+        const selStart = document.getElementById("sel-period-start");
+        const selEnd = document.getElementById("sel-period-end");
+        selStart.innerHTML = "";
+        selEnd.innerHTML = "";
+
+        block.periods.forEach((p, idx) => {
+          selStart.add(new Option(p, idx));
+          selEnd.add(new Option(p, idx));
+        });
+        selStart.value = 0;
+        selEnd.value = block.periods.length - 1;
+
+        const container = document.getElementById("period-checkboxes");
+        container.innerHTML = "";
+        selectedPeriodIndices = block.periods.map((_, i) => i);
+
+        block.periods.forEach((p, idx) => {
+          const label = document.createElement("label");
+          label.className = "inline-flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg text-xs cursor-pointer hover:border-indigo-500";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = true;
+          cb.className = "accent-indigo-500";
+          cb.dataset.idx = idx;
+          cb.addEventListener("change", () => {
+            const checked = Array.from(container.querySelectorAll("input:checked")).map(el => parseInt(el.dataset.idx, 10));
+            if (checked.length === 0) {
+              cb.checked = true;
+              alert("至少需保留一個財報期別！");
+              return;
+            }
+            selectedPeriodIndices = checked;
+            refreshFinancialViews();
+          });
+          label.appendChild(cb);
+          label.appendChild(document.createTextNode(p));
+          container.appendChild(label);
+        });
+      }
+
+      function syncCheckboxesFromIndices() {
+        const container = document.getElementById("period-checkboxes");
+        container.querySelectorAll("input[type='checkbox']").forEach(cb => {
+          const idx = parseInt(cb.dataset.idx, 10);
+          cb.checked = selectedPeriodIndices.includes(idx);
+        });
+      }
+
+      function refreshFinancialViews() {
+        const block = D.financials[currentFreq];
+        const periods = selectedPeriodIndices.map(i => block.periods[i]);
+        const pick = (coKey, metricKey) => selectedPeriodIndices.map(i => block[coKey][metricKey][i]);
+
+        // 1. 更新自訂折線圖與圖表下方「公式／定義／判讀重點」小字
+        const mMeta = ALL_METRICS.find(m => m.key === selMetric.value);
+        document.getElementById("custom-line-title").textContent = `${mMeta.label} 走勢比較`;
+        document.getElementById("metric-formula").textContent = mMeta.formula;
+        document.getElementById("metric-def").textContent = mMeta.def;
+        document.getElementById("metric-guide").textContent = mMeta.guide;
+
+        cCustomLine.options.scales.y.title.text = mMeta.yTitle;
+        cCustomLine.data.labels = periods;
+        cCustomLine.data.datasets = [
+          {
+            label: "日友 (8341)",
+            data: pick("8341", mMeta.key),
+            borderColor: "#1d4e68",
+            backgroundColor: "#ffffff",
+            pointBackgroundColor: "#ffffff",
+            pointBorderColor: "#1d4e68",
+            pointBorderWidth: 2.5,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointStyle: "circle",
+            borderWidth: 2.8,
+            tension: 0,
+            unitSuffix: mMeta.suffix
+          },
+          {
+            label: "可寧衛* (8422)",
+            data: pick("8422", mMeta.key),
+            borderColor: "#d95f3b",
+            backgroundColor: "#ffffff",
+            pointBackgroundColor: "#ffffff",
+            pointBorderColor: "#d95f3b",
+            pointBorderWidth: 2.5,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointStyle: "rect",
+            borderWidth: 2.8,
+            tension: 0,
+            unitSuffix: mMeta.suffix
+          }
+        ];
+        cCustomLine.update();
+
+        // 2. 獲利能力折線圖
+        cProfit.data.labels = periods;
+        cProfit.data.datasets = [
+          { label: "8422 毛利率%", data: pick("8422", "gross_margin"), borderColor: "#f43f5e", borderWidth: 2, pointRadius: 3 },
+          { label: "8341 毛利率%", data: pick("8341", "gross_margin"), borderColor: "#38bdf8", borderWidth: 2, pointRadius: 3 },
+          { label: "8422 ROE%", data: pick("8422", "roe"), borderColor: "#fda4af", borderDash: [4, 3], borderWidth: 2, pointRadius: 3 },
+          { label: "8341 ROE%", data: pick("8341", "roe"), borderColor: "#7dd3fc", borderDash: [4, 3], borderWidth: 2, pointRadius: 3 }
+        ];
+        cProfit.update();
+
+        // 3. 杜邦分析折線圖
+        cDupont.data.labels = periods;
+        cDupont.data.datasets = [
+          { label: "8422 資產週轉率", data: pick("8422", "asset_turn"), borderColor: "#f43f5e", yAxisID: "y", borderWidth: 2, pointRadius: 3 },
+          { label: "8341 資產週轉率", data: pick("8341", "asset_turn"), borderColor: "#38bdf8", yAxisID: "y", borderWidth: 2, pointRadius: 3 },
+          { label: "8422 權益乘數", data: pick("8422", "eq_multiplier"), borderColor: "#fbbf24", borderDash: [4, 3], yAxisID: "y1", pointRadius: 3 },
+          { label: "8341 權益乘數", data: pick("8341", "eq_multiplier"), borderColor: "#34d399", borderDash: [4, 3], yAxisID: "y1", pointRadius: 3 }
+        ];
+        cDupont.update();
+
+        // 4. CCC 折線圖
+        cCCC.data.labels = periods;
+        cCCC.data.datasets = [
+          { label: "8422 CCC (天)", data: pick("8422", "ccc_days"), borderColor: "#fbbf24", borderWidth: 2, pointRadius: 3 },
+          { label: "8341 CCC (天)", data: pick("8341", "ccc_days"), borderColor: "#34d399", borderWidth: 2, pointRadius: 3 }
+        ];
+        cCCC.update();
+
+        // 5. 更新明細表格
+        const thead = document.getElementById("fin-table-head");
+        thead.innerHTML = '<th class="py-2.5 px-3">構面</th><th class="py-2.5 px-3">財務指標項目</th><th class="py-2.5 px-3">公司別</th>';
+        periods.forEach(p => {
+          const th = document.createElement("th");
+          th.className = "py-2.5 px-3 text-right";
+          th.textContent = p;
+          thead.appendChild(th);
+        });
+
+        const catFilter = document.getElementById("sel-table-cat").value;
+        const filteredMetrics = catFilter === "ALL" ? ALL_METRICS : ALL_METRICS.filter(m => m.cat === catFilter);
+
+        const tbody = document.getElementById("fin-table-body");
+        tbody.innerHTML = "";
+        filteredMetrics.forEach(m => {
+          [
+            { name: "可寧衛* (8422)", vals: pick("8422", m.key), color: "text-rose-400" },
+            { name: "日友 (8341)", vals: pick("8341", m.key), color: "text-sky-400" }
+          ].forEach((co, idx) => {
+            const tr = document.createElement("tr");
+            tr.className = idx === 0 ? "bg-slate-900/25" : "";
+            let rowHtml = `<td class="py-2 px-3 font-sans text-xs text-slate-400">${idx === 0 ? CAT_NAMES[m.cat] : ""}</td>`;
+            rowHtml += `<td class="py-2 px-3 font-sans text-slate-200">${idx === 0 ? m.label : ""}</td>`;
+            rowHtml += `<td class="py-2 px-3 font-sans font-bold ${co.color}">${co.name}</td>`;
+            co.vals.forEach(v => {
+              rowHtml += `<td class="py-2 px-3 text-right text-slate-300">${v === null ? "-" : v.toLocaleString() + m.suffix}</td>`;
+            });
+            tr.innerHTML = rowHtml;
+            tbody.appendChild(tr);
+          });
+        });
+      }
+
+      document.querySelectorAll(".freq-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".freq-btn").forEach(b => {
+            b.className = "freq-btn px-3 py-1 rounded text-xs font-medium text-slate-300 hover:text-white";
+          });
+          btn.className = "freq-btn px-3 py-1 rounded text-xs font-bold bg-indigo-600 text-white";
+          currentFreq = btn.dataset.freq;
+          setupPeriodControls();
+          refreshFinancialViews();
+        });
+      });
+
+      document.getElementById("btn-apply-period-range").addEventListener("click", () => {
+        const sIdx = parseInt(document.getElementById("sel-period-start").value, 10);
+        const eIdx = parseInt(document.getElementById("sel-period-end").value, 10);
+        if (sIdx > eIdx) {
+          alert("起始期別不可晚於結束期別！");
+          return;
+        }
+        selectedPeriodIndices = [];
+        for (let i = sIdx; i <= eIdx; i++) selectedPeriodIndices.push(i);
+        syncCheckboxesFromIndices();
+        refreshFinancialViews();
+      });
+
+      document.querySelectorAll(".fin-quick-range").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".fin-quick-range").forEach(b => {
+            b.className = "fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-300";
+          });
+          btn.className = "fin-quick-range text-xs px-2.5 py-1 rounded bg-slate-800 border border-indigo-500 text-white font-bold";
+
+          const total = D.financials[currentFreq].periods.length;
+          const lastN = parseInt(btn.dataset.last, 10);
+          const startIdx = (lastN === 0 || lastN >= total) ? 0 : total - lastN;
+          document.getElementById("sel-period-start").value = startIdx;
+          document.getElementById("sel-period-end").value = total - 1;
+
+          selectedPeriodIndices = [];
+          for (let i = startIdx; i < total; i++) selectedPeriodIndices.push(i);
+          syncCheckboxesFromIndices();
+          refreshFinancialViews();
+        });
+      });
+
+      selMetric.addEventListener("change", refreshFinancialViews);
+      document.getElementById("sel-table-cat").addEventListener("change", refreshFinancialViews);
+
+      setupPeriodControls();
+      refreshFinancialViews();
+    }
+  </script>
+</body>
+</html>

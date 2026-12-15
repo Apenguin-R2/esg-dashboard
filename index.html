@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <title>總覽與報告導航｜環保雙雄 AI 金融儀表板</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="dashboard_data.js"></script>
+  <style>
+    body { background-color: #090d16; color: #e2e8f0; font-family: "Noto Sans TC", system-ui, sans-serif; }
+    .glass-card { background: linear-gradient(145deg, #111827, #0f172a); border: 1px solid #1e293b; border-radius: 1rem; padding: 1.5rem; }
+    .badge-real { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-calc { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-sim  { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    select, input[type="date"] { background-color: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 0.5rem; padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+    select:focus, input[type="date"]:focus { outline: none; border-color: #6366f1; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <nav class="sticky top-0 z-50 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-sky-500 flex items-center justify-center font-extrabold text-white text-xs">
+          ESG
+        </div>
+        <div>
+          <div class="text-sm font-extrabold text-white tracking-wide">環保雙雄 AI 金融儀表板</div>
+          <div class="text-[11px] text-slate-400">可寧衛* (8422) vs. 日友 (8341)</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <a href="index.html" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-sm">① 總覽與報告導航</a>
+        <a href="market.html" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">② 實時股價與技術面</a>
+        <a href="financials.html" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">③ 財報深度分析</a>
+      </div>
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-xs text-slate-400">BTC/USDT:</span>
+        <span id="nav-btc" class="font-mono text-xs font-bold text-emerald-400">Loading...</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 flex-grow">
+    <!-- Hero 橫幅 -->
+    <div class="glass-card mb-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-3">
+            R 與 Python 金融計算 × 財務報表分析雙向整合儀表板
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-extrabold text-white leading-tight mb-3">
+            台灣廢棄物處理產業雙雄：<span class="text-rose-400">可寧衛* (8422)</span> vs. <span class="text-sky-400">日友 (8341)</span> 投資與財報分析系統
+          </h1>
+          <p class="text-slate-400 text-sm sm:text-base leading-relaxed">
+            聚焦台灣環保處理龍頭「可寧衛*」與醫療事業廢棄物標竿「日友」之純粹雙雄對決。支援自訂計算區間、動態技術指標同框對比，以及年度／單季財報多構面指標自由選取繪圖。
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+          <a href="market.html" class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm text-center transition shadow-lg shadow-rose-950/40">
+            進入「實時股價與技術面」→
+          </a>
+          <a href="financials.html" class="px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm text-center transition shadow-lg shadow-sky-950/40">
+            進入「財報深度分析」→
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 雙雄核心指標並列對照卡（2 欄大型對比卡片） -->
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold text-white flex items-center gap-2">
+        <span>雙雄核心市場與財務體質總覽</span>
+        <span class="badge-calc px-2 py-0.5 rounded text-xs">全區間基準對照</span>
+      </h2>
+      <span id="home-spread-badge" class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+        報酬領先差距計算中...
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <!-- 可寧衛卡片 -->
+      <div class="glass-card border-t-4 border-t-rose-500">
+        <div class="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
+          <div>
+            <span class="text-xs text-rose-400 font-bold tracking-wider">MAIN TARGET · 8422.TW</span>
+            <h3 class="text-2xl font-extrabold text-white mt-0.5">可寧衛* (Cleanaway)</h3>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">最新收盤價</div>
+            <span id="home-8422-close" class="font-mono text-2xl font-extrabold text-white">--</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 text-sm">
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">區間累積總報酬</div>
+            <div id="home-8422-ret" class="font-mono text-lg font-bold text-rose-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">年化波動度 / MDD</div>
+            <div id="home-8422-risk" class="font-mono text-base font-bold text-slate-200 mt-1">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">最新年度毛利率 / ROE</div>
+            <div id="home-8422-fin" class="font-mono text-base font-bold text-emerald-400 mt-1">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">流動比率 / CCC 天數</div>
+            <div id="home-8422-liq" class="font-mono text-base font-bold text-amber-300 mt-1">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 日友卡片 -->
+      <div class="glass-card border-t-4 border-t-sky-500">
+        <div class="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
+          <div>
+            <span class="text-xs text-sky-400 font-bold tracking-wider">INDUSTRY PEER · 8341.TW</span>
+            <h3 class="text-2xl font-extrabold text-white mt-0.5">日友 (Sunny Friend)</h3>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">最新收盤價</div>
+            <span id="home-8341-close" class="font-mono text-2xl font-extrabold text-white">--</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 text-sm">
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">區間累積總報酬</div>
+            <div id="home-8341-ret" class="font-mono text-lg font-bold text-sky-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">年化波動度 / MDD</div>
+            <div id="home-8341-risk" class="font-mono text-base font-bold text-slate-200 mt-1">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">最新年度毛利率 / ROE</div>
+            <div id="home-8341-fin" class="font-mono text-base font-bold text-emerald-400 mt-1">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-3 rounded-lg">
+            <div class="text-xs text-slate-400">流動比率 / CCC 天數</div>
+            <div id="home-8341-liq" class="font-mono text-base font-bold text-amber-300 mt-1">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 子網頁功能導覽卡片 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <a href="market.html" class="glass-card hover:border-rose-500/60 transition group block">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-rose-400 uppercase tracking-wider">Page 02 · Dual Market & Technicals</span>
+          <span class="text-slate-400 group-hover:translate-x-1 transition">開啟互動圖表 →</span>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">雙雄實時股價與技術指標同框對比</h3>
+        <ul class="text-sm text-slate-400 space-y-1.5 list-disc pl-5">
+          <li>每張圖表皆同時繪製「可寧衛* (8422)」與「日友 (8341)」雙線走勢，並支援自訂起訖日期與快捷區間（近3月/近1年/全區間）重算報酬與波動</li>
+          <li>可自由切換技術指標（MA20/MA60 均線、14日 RSI 相對強弱指標、20日滾動年化波動度、動態回撤 MDD 曲線）與逐日動態回放</li>
+        </ul>
+      </a>
+
+      <a href="financials.html" class="glass-card hover:border-sky-500/60 transition group block">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Page 03 · Interactive Financial Analysis</span>
+          <span class="text-slate-400 group-hover:translate-x-1 transition">開啟互動財報 →</span>
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">互動式財報深度分析與杜邦拆解</h3>
+        <ul class="text-sm text-slate-400 space-y-1.5 list-disc pl-5">
+          <li>支援切換「年度財報」與「單季財報」，並可自由勾選／選擇想比較的財報年度範圍</li>
+          <li>提供「自訂指標對比繪圖器」：可任選 24 項財務與現金流指標（毛利率、ROE、ROA、權益乘數、流動/速動比、DSO/DIO/DPO/CCC、自由現金流等）即時重繪雙雄對比圖</li>
+        </ul>
+      </a>
+    </div>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 mt-10 mb-8">
+    <div class="glass-card text-xs text-slate-400">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+        <span class="font-bold text-slate-200">學術誠信與資料來源揭露（Data Provenance & Transparency）</span>
+        <span id="footer-meta" class="font-mono text-slate-300"></span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div><span class="text-emerald-400 font-bold">[REAL 真實資料]</span> 雙雄股價、成交量與歷年／單季財報原始會計科目均由 Python 透過 Yahoo Finance API (<code class="text-slate-300">yfinance</code>) 抓取，即時幣價直連 Binance 公開報價。</div>
+        <div><span class="text-sky-400 font-bold">[CALC 計算結果]</span> 還原累積報酬、均線、RSI、波動度、MDD、杜邦三因子與現金循環天數（CCC）皆由 Python 與前端即時依財金公式運算。</div>
+        <div><span class="text-amber-400 font-bold">[SIMULATED 模擬裝飾]</span> 頂部連線呼吸燈與回放播放器狀態列僅為介面視覺輔助，不代表任何模擬價格數據。</div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    if (!window.DASH) {
+      alert("尚未偵測到 dashboard_data.js！請先執行 generate_dashboard.py 產生最新資料檔。");
+    }
+    const D = window.DASH;
+    if (D) {
+      document.getElementById("footer-meta").textContent =
+        `學號: ${D.meta.student} | 標的: ${D.meta.main_ticker} vs. ${D.meta.peer_ticker} | 區間: ${D.meta.start} ~ ${D.meta.end}`;
+    }
+    fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT")
+      .then(r => r.json())
+      .then(d => {
+        const p = parseFloat(d.lastPrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const chg = parseFloat(d.priceChangePercent).toFixed(2);
+        document.getElementById("nav-btc").textContent = `$${p} (${chg >= 0 ? "+" : ""}${chg}%)`;
+      })
+      .catch(() => { document.getElementById("nav-btc").textContent = "Offline"; });
+  </script>
+  <script>
+    if (D) {
+      const fmtP = v => (v >= 0 ? `+${v.toFixed(2)}%` : `${v.toFixed(2)}%`);
+      const ann = D.financials.annual;
+      const lastIdx = ann.periods.length - 1;
+      const f84 = ann["8422"];
+      const f83 = ann["8341"];
+
+      document.getElementById("home-8422-close").textContent = `$${D.stats.main.last_close.toFixed(2)}`;
+      document.getElementById("home-8422-ret").textContent = fmtP(D.stats.main.total_ret_pct);
+      document.getElementById("home-8422-risk").textContent = `${D.stats.main.ann_vol_pct}% / ${D.stats.main.max_dd_pct}%`;
+      document.getElementById("home-8422-fin").textContent = `${f84.gross_margin[lastIdx]}% / ${f84.roe[lastIdx]}%`;
+      document.getElementById("home-8422-liq").textContent = `${f84.current_ratio[lastIdx]}% / ${f84.ccc_days[lastIdx]}天`;
+
+      document.getElementById("home-8341-close").textContent = `$${D.stats.peer.last_close.toFixed(2)}`;
+      document.getElementById("home-8341-ret").textContent = fmtP(D.stats.peer.total_ret_pct);
+      document.getElementById("home-8341-risk").textContent = `${D.stats.peer.ann_vol_pct}% / ${D.stats.peer.max_dd_pct}%`;
+      document.getElementById("home-8341-fin").textContent = `${f83.gross_margin[lastIdx]}% / ${f83.roe[lastIdx]}%`;
+      document.getElementById("home-8341-liq").textContent = `${f83.current_ratio[lastIdx]}% / ${f83.ccc_days[lastIdx]}天`;
+
+      const spread = D.stats.main.total_ret_pct - D.stats.peer.total_ret_pct;
+      document.getElementById("home-spread-badge").textContent =
+        `8422 相對 8341 累積報酬差：${fmtP(spread)}`;
+    }
+  </script>
+</body>
+</html>
